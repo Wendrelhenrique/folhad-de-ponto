@@ -1,0 +1,6 @@
+{
+  "name": "FolhaPro — Sistema de Funcionários",
+  "description": "Cadastro, cálculo de salários, folha de ponto e resumo da folha para o sistema de funcionários FolhaPro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

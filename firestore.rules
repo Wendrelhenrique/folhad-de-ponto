@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL PRIMITIVE HELPERS ====================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINT ====================
+    function isValidBaseFuncionario(data) {
+      return data.keys().hasAll(['ownerId', 'tipo', 'nome', 'matricula', 'faltas', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.tipo is string
+        && data.tipo in ['comum', 'comissao', 'producao']
+        && data.nome is string
+        && data.nome.size() >= 1
+        && data.nome.size() <= 120
+        && data.matricula is int
+        && data.matricula >= 0
+        && data.matricula <= 9999999
+        && data.faltas is int
+        && data.faltas >= 0
+        && data.faltas <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFuncionarioComum(data) {
+      return data.tipo == 'comum'
+        && data.keys().hasOnly(['ownerId', 'tipo', 'nome', 'matricula', 'faltas', 'createdAt', 'updatedAt']);
+    }
+
+    function isValidFuncionarioComissao(data) {
+      return data.tipo == 'comissao'
+        && data.keys().hasAll(['ownerId', 'tipo', 'nome', 'matricula', 'faltas', 'valorVendas', 'percentual', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'tipo', 'nome', 'matricula', 'faltas', 'valorVendas', 'percentual', 'createdAt', 'updatedAt'])
+        && data.valorVendas is number
+        && data.valorVendas >= 0
+        && data.valorVendas <= 1000000000
+        && data.percentual is number
+        && data.percentual >= 0
+        && data.percentual <= 1000;
+    }
+
+    function isValidFuncionarioProducao(data) {
+      return data.tipo == 'producao'
+        && data.keys().hasAll(['ownerId', 'tipo', 'nome', 'matricula', 'faltas', 'quantidadeDePecas', 'valorPorPecas', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'tipo', 'nome', 'matricula', 'faltas', 'quantidadeDePecas', 'valorPorPecas', 'createdAt', 'updatedAt'])
+        && data.quantidadeDePecas is int
+        && data.quantidadeDePecas >= 0
+        && data.quantidadeDePecas <= 2147483647
+        && data.valorPorPecas is number
+        && data.valorPorPecas >= 0
+        && data.valorPorPecas <= 1000000000;
+    }
+
+    function isValidFuncionario(data) {
+      return isValidBaseFuncionario(data)
+        && (
+          isValidFuncionarioComum(data) ||
+          isValidFuncionarioComissao(data) ||
+          isValidFuncionarioProducao(data)
+        );
+    }
+
+    // ==================== COLLECTION: /funcionarios/{funcionarioId} ====================
+    match /funcionarios/{funcionarioId} {
+      allow get: if isVerified() && isValidId(funcionarioId) && isOwner(existing().ownerId);
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(funcionarioId)
+        && isValidFuncionario(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(funcionarioId)
+        && isValidFuncionario(incoming())
+        && isOwner(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().tipo == existing().tipo
+        && incoming().matricula == existing().matricula
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().tipo == 'comum' && incoming().diff(existing()).affectedKeys().hasOnly(['nome', 'faltas', 'updatedAt'])) ||
+          (incoming().tipo == 'comissao' && incoming().diff(existing()).affectedKeys().hasOnly(['nome', 'faltas', 'valorVendas', 'percentual', 'updatedAt'])) ||
+          (incoming().tipo == 'producao' && incoming().diff(existing()).affectedKeys().hasOnly(['nome', 'faltas', 'quantidadeDePecas', 'valorPorPecas', 'updatedAt']))
+        );
+
+      allow delete: if isVerified()
+        && isValidId(funcionarioId)
+        && isOwner(existing().ownerId);
+    }
+  }
+}

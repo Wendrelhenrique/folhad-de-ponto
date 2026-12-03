@@ -1,0 +1,72 @@
+{
+  "entities": {
+    "Funcionario": {
+      "title": "Funcionario",
+      "description": "Registro de funcionário da folha de pagamento (comum, comissão ou produção) pertencente a um usuário autenticado.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do usuário autenticado proprietário do registro."
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["comum", "comissao", "producao"],
+          "description": "Modalidade de remuneração do funcionário."
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nome completo do funcionário."
+        },
+        "matricula": {
+          "type": "integer",
+          "description": "Número inteiro de matrícula único por usuário (0 a 9999999)."
+        },
+        "faltas": {
+          "type": "integer",
+          "description": "Quantidade de faltas no mês (0 a 30)."
+        },
+        "valorVendas": {
+          "type": "number",
+          "description": "Valor total das vendas em reais (somente para tipo comissao)."
+        },
+        "percentual": {
+          "type": "number",
+          "description": "Percentual de comissão sobre vendas (somente para tipo comissao)."
+        },
+        "quantidadeDePecas": {
+          "type": "integer",
+          "description": "Quantidade de peças produzidas (somente para tipo producao)."
+        },
+        "valorPorPecas": {
+          "type": "number",
+          "description": "Valor unitário por peça produzida em reais (somente para tipo producao)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de data/hora do servidor na criação do registro."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de data/hora do servidor na última atualização."
+        }
+      },
+      "required": ["ownerId", "tipo", "nome", "matricula", "faltas", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/funcionarios/{funcionarioId}": {
+      "schema": {
+        "$ref": "#/entities/Funcionario"
+      },
+      "description": "Coleção de funcionários cadastrados no FolhaPro, isolados por ownerId."
+    }
+  }
+}
